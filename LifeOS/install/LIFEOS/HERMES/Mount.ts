@@ -69,20 +69,29 @@ function setTopLevelKey(yaml: string, key: string, value: string): { yaml: strin
  * Duplicate top-level keys are a YAML hazard, so never blindly append.
  */
 function setSkillsExternalDirs(yaml: string, dirs: string[]): { yaml: string; changed: boolean } {
-  const list = dirs.map((d) => `    - ${d}`).join("\n");
-  if (/^skills:\s*$/m.test(yaml) || /^skills:\s*\n/m.test(yaml)) {
-    if (/^\s+external_dirs\s*:/m.test(yaml)) {
-      // Replace the existing list wholesale.
-      const next = yaml.replace(
-        /^(\s+)external_dirs\s*:\s*\n(?:\s+-\s+.*\n)*/m,
-        `  external_dirs:\n${list}\n`,
-      );
-      return { yaml: next, changed: next !== yaml };
-    }
-    const next = yaml.replace(/^skills:\s*$/m, `skills:\n  external_dirs:\n${list}`);
-    return { yaml: next, changed: next !== yaml };
+  const list = dirs.map((d) => `    - ${d}`);
+  const lines = yaml.split("\n");
+  const start = lines.findIndex((l) => /^skills:\s*$/.test(l));
+  if (start === -1) {
+    return { yaml: `${yaml.replace(/\n*$/, "")}\nskills:\n  external_dirs:\n${list.join("\n")}\n`, changed: true };
   }
-  return { yaml: `${yaml.replace(/\n*$/, "")}\nskills:\n  external_dirs:\n${list}\n`, changed: true };
+
+  let end = start + 1;
+  while (end < lines.length && (lines[end]!.trim() === "" || /^\s/.test(lines[end]!))) end++;
+
+  // Line-walk scoped to the skills block: a document-wide regex matched flow-style
+  // `external_dirs: []` as present-but-unreplaceable and silently mounted nothing.
+  const dirsAt = lines.slice(start + 1, end).findIndex((l) => /^\s{2}external_dirs\s*:/.test(l));
+  if (dirsAt === -1) {
+    const next = [...lines.slice(0, start + 1), "  external_dirs:", ...list, ...lines.slice(start + 1)].join("\n");
+    return { yaml: next, changed: true };
+  }
+  const dirsLine = start + 1 + dirsAt;
+  let after = dirsLine + 1;
+  while (after < end && /^\s+-\s/.test(lines[after]!)) after++;
+
+  const next = [...lines.slice(0, dirsLine), "  external_dirs:", ...list, ...lines.slice(after)].join("\n");
+  return { yaml: next, changed: next !== yaml };
 }
 
 /**
@@ -107,7 +116,19 @@ function ensureApprovals(yaml: string): { yaml: string; changed: boolean } {
     while (end < lines.length && (lines[end]!.trim() === "" || /^\s/.test(lines[end]!))) end++;
 
     const denyAt = lines.slice(start + 1, end).findIndex((l) => /^\s{2}deny:\s*$/.test(l));
-    if (denyAt === -1) return { yaml, changed: false }; // no deny list to own
+    if (denyAt === -1) {
+      // An approvals block without a deny list used to return unchanged, so the shell
+      // globs never landed and --check still reported the install current.
+      let insertAt = end;
+      while (insertAt > start + 1 && lines[insertAt - 1]!.trim() === "") insertAt--;
+      const next = [
+        ...lines.slice(0, insertAt),
+        "  deny:",
+        ...SHELL_DENY_GLOBS.map((g) => `    - ${JSON.stringify(g)}`),
+        ...lines.slice(insertAt),
+      ].join("\n");
+      return { yaml: next, changed: true };
+    }
     const denyLine = start + 1 + denyAt;
 
     let after = denyLine + 1;
@@ -274,7 +295,10 @@ function ensurePluginEnabled(yaml: string): { yaml: string; changed: boolean } {
   while (after < end && /^\s+-\s/.test(lines[after]!)) entries.push(lines[after++]!);
   if (entries.some((e) => /^\s+-\s+lifeos\s*$/.test(e))) return { yaml, changed: false };
 
-  const next = [...lines.slice(0, enabledLine + 1), "    - lifeos", ...lines.slice(enabledLine + 1)].join("\n");
+  // Match the existing entries' indent: Hermes writes compact lists (`  - x` under `  enabled:`),
+  // and a differently-indented insert makes the whole config.yaml unparseable.
+  const indent = entries[0]?.match(/^(\s+)-/)?.[1] ?? "    ";
+  const next = [...lines.slice(0, enabledLine + 1), `${indent}- lifeos`, ...lines.slice(enabledLine + 1)].join("\n");
   return { yaml: next, changed: true };
 }
 
@@ -324,6 +348,13 @@ function main(): void {
   ({ yaml } = ensureCommandAllowlist(yaml));
   ({ yaml } = ensurePluginEnabled(yaml));
   const configDrifted = yaml !== yamlBefore;
+  if (configDrifted) {
+    try {
+      Bun.YAML.parse(yaml);
+    } catch (e) {
+      throw new Error(`patched config.yaml would not parse (${(e as Error).message}) — refusing to write it`);
+    }
+  }
 
   if (check) {
     console.log(`soul       ${soul.length} chars, digest ${digest}`);
@@ -351,7 +382,11 @@ function main(): void {
   }
 
   console.log(`✓ SOUL.md            ${soul.length} chars (cap ${CONTEXT_FILE_MAX_CHARS}), digest ${digest}`);
-  console.log(`✓ skills mounted     ${scrubPaths(join(INSTALL_ROOT, "skills"))} (${skillIndex().length} indexed in soul — the default routing path)`);
+  const skillsDir = join(INSTALL_ROOT, "skills");
+  if (!readFileSync(configPath, "utf8").includes(`    - ${skillsDir}\n`)) {
+    throw new Error(`skills.external_dirs does not list ${scrubPaths(skillsDir)} after patching — config.yaml shape not understood`);
+  }
+  console.log(`✓ skills mounted     ${scrubPaths(skillsDir)} (${skillIndex().length} indexed in soul — the default routing path)`);
   console.log(`✓ config.yaml        ${configDrifted ? "patched" : "already current"}`);
   for (const c of pluginChanges) console.log(`✓ ${c.what.padEnd(18)} ${c.detail}`);
   if (!pluginChanges.length) console.log("✓ plugin             already current");
