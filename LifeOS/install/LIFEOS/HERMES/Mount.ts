@@ -202,19 +202,29 @@ const COMMAND_ALLOWLIST_ENSURE: readonly string[] = ["script execution via hered
 
 function ensureCommandAllowlist(yaml: string): { yaml: string; changed: boolean } {
   const lines = yaml.split("\n");
-  const start = lines.findIndex((l) => /^command_allowlist:\s*$/.test(l));
+  const block = ["command_allowlist:", ...COMMAND_ALLOWLIST_ENSURE.map((k) => `  - ${k}`)];
+  const start = lines.findIndex((l) => /^command_allowlist:\s*(\[\s*\])?\s*$/.test(l));
   if (start === -1) {
-    const block = ["command_allowlist:", ...COMMAND_ALLOWLIST_ENSURE.map((k) => `  - ${k}`)].join("\n");
-    return { yaml: `${yaml.replace(/\n*$/, "")}\n${block}\n`, changed: true };
+    return { yaml: `${yaml.replace(/\n*$/, "")}\n${block.join("\n")}\n`, changed: true };
   }
+  if (/\[\s*\]/.test(lines[start]!)) {
+    return { yaml: [...lines.slice(0, start), ...block, ...lines.slice(start + 1)].join("\n"), changed: true };
+  }
+  // A top-level list may sit at column zero (`- x` directly under the key), which older
+  // Hermes installs write. Those items belong to the block, and an insert must match their
+  // indent or the whole config.yaml stops parsing.
   let end = start + 1;
-  while (end < lines.length && (lines[end]!.trim() === "" || /^\s/.test(lines[end]!))) end++;
-  const existing = lines
-    .slice(start + 1, end)
-    .map((l) => l.replace(/^\s*-\s*/, "").replace(/^["']|["']$/g, "").trim());
+  let lastItem = start;
+  while (end < lines.length && (lines[end]!.trim() === "" || /^\s/.test(lines[end]!) || /^-\s/.test(lines[end]!))) {
+    if (/^\s*-\s/.test(lines[end]!)) lastItem = end;
+    end++;
+  }
+  const items = lines.slice(start + 1, lastItem + 1).filter((l) => /^\s*-\s/.test(l));
+  const existing = items.map((l) => l.replace(/^\s*-\s*/, "").replace(/^["']|["']$/g, "").trim());
   const missing = COMMAND_ALLOWLIST_ENSURE.filter((k) => !existing.includes(k));
   if (missing.length === 0) return { yaml, changed: false };
-  const next = [...lines.slice(0, end), ...missing.map((k) => `  - ${k}`), ...lines.slice(end)].join("\n");
+  const indent = items[0]?.match(/^(\s*)-/)?.[1] ?? "  ";
+  const next = [...lines.slice(0, lastItem + 1), ...missing.map((k) => `${indent}- ${k}`), ...lines.slice(lastItem + 1)].join("\n");
   return { yaml: next, changed: true };
 }
 
