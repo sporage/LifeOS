@@ -38,7 +38,7 @@ I would prefer people star and clone the upstream repository for any intended de
 
 ---
 
-https://github.com/user-attachments/assets/329897f5-828b-4c23-b607-1cf9c71cb4ec
+https://github.com/user-attachments/assets/59c04882-92e1-490b-ab07-e84c2f46595f
 
 **LifeOS** is a General Purpose AI Harness for doing anything you want to do in life and work with AI. It captures who you are, what you care about, and where you're trying to go, then uses AI that knows you to help you get there. 
 
@@ -56,6 +56,12 @@ Stars help more people find the project and keep it moving. It takes one click.
 [![Star LifeOS on GitHub](https://img.shields.io/github/stars/danielmiessler/LifeOS?style=for-the-badge&logo=github&logoColor=white&label=Star%20LifeOS&color=8B5CF6)](https://github.com/danielmiessler/LifeOS)
 
 </div>
+
+## ⚠️ Your Security Is Your Responsibility
+
+LifeOS is fundamentally one person's personal AI harness, published as-is, and it is constantly in flux: security features are added, enhanced, removed, modified and adjusted from release to release. **The security of any LifeOS component, and of the system as a whole, is not guaranteed. Responsibility for the security of your system is yours, not the LifeOS authors' or contributors'.**
+
+Before anything is installed, the installer asks: *"Do you understand that you are responsible for the security of your own system and that we are not responsible?"* It goes ahead only if you answer yes. See [SECURITY.md](./SECURITY.md).
 
 ## Install
 
@@ -85,7 +91,7 @@ Either path needs a capable AI coding harness — we build and run on [Claude Co
 
 ## 🧩 Skills
 
-LifeOS installs as one self-contained skill that bundles the whole library — research, security, writing, art, and more. Browse them all on the site.
+LifeOS ships 97 public skills, from research, security, writing and art to video, publishing and your home. Browse them all on the site.
 
 **[Browse all skills →](https://ourlifeos.ai/skills)**
 
@@ -136,10 +142,9 @@ Recovery is straightforward:
 | Feature | Description |
 |---------|-------------|
 | **Local Model Support** | Run LifeOS with local models (Ollama, llama.cpp) for privacy and cost control |
-| **Granular Model Routing** | Route different tasks to different models based on complexity |
 | **Remote Access** | Access your LifeOS from anywhere—mobile, web, other devices |
 | **Outbound Phone Calling** | Voice capabilities for outbound calls |
-| **External Notifications** | Robust notification system for Email, Discord, Telegram, Slack |
+| **External Notifications** | Robust notification system for Email, Discord, iMessage, Slack |
 
 ---
 
@@ -295,6 +300,14 @@ badosanjos · benoitdepaire · bnkath2o · brycemagera · catchingknives · DAES
 <summary><strong>📜 Update History</strong></summary>
 
 <br/>
+
+**v8.761.0 — The One Loop**
+- **One loop at every level** — an output serves its task's ISA, a task serves its project, a project serves a TELOS goal, and the Algorithm confirms direction before it builds.
+- **Proof attached** — Assay measures every output against the ideal state it was made for; Errata records misses and HillClimb experiments until a fix holds.
+- **Development, Workflows, Vigil and STATVS** — software built and tested against its ISA, scheduled work in one system, one monitoring layer, one record of what happened.
+- **Security where the action lands** — eighteen of 7.40.4's hooks retired, most of them per-call guards; Claude Code's permission rules, git hooks and a kernel sandbox do that job now.
+- **One command to install or upgrade**, and 50 skills newly public, with Fabric's most-used patterns rewritten.
+- [Full release notes](Releases/v8.761.0/README.md)
 
 **v7.28.3 — Cortex, Hermes, and hardened releases**
 - **Cortex** — the memory system, named: hot-layer memory, a typed Knowledge Archive (People, Companies, Ideas, Research), learnings, and work history, consolidated across sessions so each one starts smarter than the last.
